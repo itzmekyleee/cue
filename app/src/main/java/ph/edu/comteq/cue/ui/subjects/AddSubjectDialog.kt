@@ -85,16 +85,22 @@ fun AddSubjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = { Text("Add subject") },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Subject name",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
                         nameTouched = true
                     },
-                    placeholder = { Text("Subject name") },
+                    placeholder = { Text("Enter a subject name") },
                     singleLine = true,
                     isError = nameTouched && isNameBlank,
                     supportingText = if (nameTouched && isNameBlank) {
@@ -105,7 +111,7 @@ fun AddSubjectDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.padding(top = 16.dp))
+                Spacer(modifier = Modifier.padding(top = 8.dp))
                 SubjectColorPicker(
                     selectedColor = selectedColor,
                     onColorSelected = { selectedColor = it }
@@ -215,6 +221,7 @@ private fun CustomSubjectColorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = { Text("Custom color") },
         text = {
             Column(

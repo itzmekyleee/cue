@@ -18,11 +18,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ph.edu.comteq.cue.data.local.AppDatabase
 import ph.edu.comteq.cue.data.local.entity.Subject
@@ -184,33 +186,121 @@ fun SubjectsScreenContent(
         )
     }
     pendingDeletion?.let { subject ->
-        AlertDialog(
-            onDismissRequest = { pendingDeletion = null },
-            title = { Text("Delete subject?") },
-            text = {
-                Text(
-                    "\"${subject.name}\" and its notes and cards will be permanently deleted."
+        Dialog(onDismissRequest = { pendingDeletion = null }) {
+            Surface(
+                modifier = Modifier.background(
+                    color = Color(0xFFFFFFFF),
+                    shape = RoundedCornerShape(28.dp)
+                ),
+                shape = RoundedCornerShape(28.dp),
+                color = Color(0xFFFFFFFF),
+                tonalElevation = 0.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        deleteWithUndo(subject)
-                        pendingDeletion = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Delete")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeletion = null }) {
-                    Text("Cancel")
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.errorContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Text(
+                            text = "Delete subject?",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = Color(0xFF202124)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color.White,
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val subjectAccent = colorForKey(
+                                subject.colorKey,
+                                MaterialTheme.colorScheme.primary
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(subjectAccent.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Topic,
+                                    contentDescription = null,
+                                    tint = subjectAccent,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                            Text(
+                                text = subject.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(0xFF202124),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Its notes and flashcards will also be removed. You can undo this briefly after deleting.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color(0xFF667085)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)
+                    ) {
+                        TextButton(onClick = { pendingDeletion = null }) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = {
+                                deleteWithUndo(subject)
+                                pendingDeletion = null
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text("Delete")
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 }
 
