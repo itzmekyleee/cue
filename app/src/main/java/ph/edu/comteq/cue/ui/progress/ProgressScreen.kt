@@ -17,6 +17,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ph.edu.comteq.cue.ui.components.LoadingState
@@ -79,6 +80,13 @@ fun ProgressScreenContent(uiState: ProgressUiState, isLoading: Boolean = false) 
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                DailyGoalCard(
+                    reviewedToday = uiState.reviewedToday,
+                    dailyGoal = uiState.dailyGoal,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
 
                 Spacer(modifier = Modifier.height(28.dp))
 
@@ -146,6 +154,68 @@ private fun StreakCard(streakDays: Int, modifier: Modifier = Modifier) {
                     modifier = Modifier.padding(start = 5.dp, bottom = 8.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DailyGoalCard(
+    reviewedToday: Int,
+    dailyGoal: Int,
+    modifier: Modifier = Modifier
+) {
+    val goal = dailyGoal.coerceAtLeast(1)
+    val progress = (reviewedToday.toFloat() / goal).coerceIn(0f, 1f)
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Today's goal",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "$reviewedToday of $dailyGoal cards",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(50)),
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+            Text(
+                text = when {
+                    reviewedToday == 0 -> "Review a few cards to start today's goal."
+                    reviewedToday >= dailyGoal -> "Daily goal reached. Nice work!"
+                    else -> "${dailyGoal - reviewedToday} more cards to reach today's goal."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
@@ -309,6 +379,7 @@ private fun ProgressScreenPreview() {
                 reviewedToday = 14,
                 accuracyPercent = 82,
                 streakDays = 6,
+                dailyGoal = 20,
                 boxCounts = mapOf(1 to 18, 2 to 10, 3 to 5)
             )
         )

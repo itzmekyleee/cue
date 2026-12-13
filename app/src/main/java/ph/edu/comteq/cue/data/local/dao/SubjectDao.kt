@@ -25,6 +25,9 @@ interface SubjectDao {
     @Query("SELECT * FROM subjects WHERE id = :id")
     suspend fun getById(id: Long): Subject?
 
+    @Query("SELECT COUNT(*) FROM subjects WHERE name = :name COLLATE NOCASE AND id != :excludeId")
+    suspend fun countByName(name: String, excludeId: Long = -1L): Int
+
     @Query("DELETE FROM subjects")
     suspend fun deleteAll()
 }

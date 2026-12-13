@@ -22,7 +22,6 @@ fun ThemePickerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
         title = { Text("Theme") },
         text = {
             Column {

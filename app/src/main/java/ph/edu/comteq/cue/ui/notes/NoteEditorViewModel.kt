@@ -77,6 +77,7 @@ class NoteEditorViewModel(
     }
 
     fun save(onSaved: () -> Unit = {}) {
+        if (title.value.isBlank()) return
         viewModelScope.launch {
             val saveId = noteRepository.save(
                 Note(
@@ -94,7 +95,7 @@ class NoteEditorViewModel(
     }
 
     fun addCard(question: String, answer: String) {
-        if (question.isBlank() || answer.isBlank()) return
+        if (title.value.isBlank() || question.isBlank() || answer.isBlank()) return
         viewModelScope.launch {
             val id = noteId.value ?: noteRepository.save(
                 Note(

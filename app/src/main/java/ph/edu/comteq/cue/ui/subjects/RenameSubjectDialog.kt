@@ -50,11 +50,11 @@ fun RenameSubjectDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             modifier = Modifier.background(
-                color = Color(0xFFFFFFFF),
+                color = MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(28.dp)
             ),
             shape = RoundedCornerShape(28.dp),
-            color = Color(0xFFFFFFFF),
+            color = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
             border = BorderStroke(
                 1.dp,
@@ -91,12 +91,12 @@ fun RenameSubjectDialog(
                         Text(
                             "Edit subject",
                             style = MaterialTheme.typography.headlineSmall,
-                            color = Color(0xFF202124)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             "Change its name or choose a color.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF667085)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -104,7 +104,7 @@ fun RenameSubjectDialog(
                     Text(
                         text = "Subject name",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Color(0xFF344054)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedTextField(
                         value = name,

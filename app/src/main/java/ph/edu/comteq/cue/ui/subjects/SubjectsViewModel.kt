@@ -22,6 +22,9 @@ class SubjectsViewModel(
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
 
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message
+
     init {
         viewModelScope.launch {
             repository.subjects.first()
@@ -57,15 +60,29 @@ class SubjectsViewModel(
     fun addSubject(name: String, colorKey: String) {
         if (name.isBlank()) return
         viewModelScope.launch {
-            repository.add(name, colorKey)
+            if (repository.nameExists(name)) {
+                _message.value = "A subject named \"${name.trim()}\" already exists"
+            } else {
+                repository.add(name, colorKey)
+                _message.value = "Subject added"
+            }
         }
     }
 
     fun renameSubject(subject: Subject, newName: String, colorKey: String) {
         if (newName.isBlank()) return
         viewModelScope.launch {
-            repository.rename(subject, newName, colorKey)
+            if (repository.nameExists(newName, excludeId = subject.id)) {
+                _message.value = "A subject named \"${newName.trim()}\" already exists"
+            } else {
+                repository.rename(subject, newName, colorKey)
+                _message.value = "Subject updated"
+            }
         }
+    }
+
+    fun consumeMessage() {
+        _message.value = null
     }
 
     fun deleteSubject(subject: Subject) {

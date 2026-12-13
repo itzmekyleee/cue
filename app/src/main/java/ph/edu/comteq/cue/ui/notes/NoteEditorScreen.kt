@@ -87,6 +87,7 @@ fun NoteEditorScreenContent(
     var showAddCardDialog by remember { mutableStateOf(false) }
     var editingCard by remember { mutableStateOf<Card?>(null) }
     var pendingCardDeletion by remember { mutableStateOf<Card?>(null) }
+    var showTitleError by remember { mutableStateOf(false) }
 
     fun handleBackClick() {
         if (hasUnsavedChanges) {
@@ -98,6 +99,29 @@ fun NoteEditorScreenContent(
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+
+    fun showTitleRequiredMessage() {
+        showTitleError = true
+        scope.launch {
+            snackbarHostState.showSnackbar("Add a title before saving this note")
+        }
+    }
+
+    fun handleSave() {
+        if (title.isBlank()) {
+            showTitleRequiredMessage()
+        } else {
+            onSave()
+        }
+    }
+
+    fun handleAddCard() {
+        if (title.isBlank()) {
+            showTitleRequiredMessage()
+        } else {
+            showAddCardDialog = true
+        }
+    }
 
     fun deleteCardWithUndo(card: Card) {
         onDeleteCard(card)
@@ -122,7 +146,7 @@ fun NoteEditorScreenContent(
                 title = title.ifBlank { "New note" },
                 onBackClick = { handleBackClick() },
                 actions = {
-                    TextButton(onClick = onSave) {
+                    TextButton(onClick = { handleSave() }) {
                         Text("Save")
                     }
                 }
@@ -164,8 +188,17 @@ fun NoteEditorScreenContent(
                                 value = title,
                                 placeholder = "Note title",
                                 textStyle = MaterialTheme.typography.titleLarge,
-                                onValueChange = onTitleChange,
-                                singleLine = true
+                                onValueChange = {
+                                    onTitleChange(it)
+                                    if (it.isNotBlank()) showTitleError = false
+                                },
+                                singleLine = true,
+                                isError = showTitleError && title.isBlank(),
+                                supportingText = if (showTitleError && title.isBlank()) {
+                                    "Title can't be blank"
+                                } else {
+                                    null
+                                }
                             )
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -253,7 +286,7 @@ fun NoteEditorScreenContent(
 
                 }
                 Button(
-                    onClick = { showAddCardDialog = true },
+                    onClick = { handleAddCard() },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary
@@ -281,7 +314,6 @@ fun NoteEditorScreenContent(
     if (showUnsavedDialog) {
         AlertDialog(
             onDismissRequest = { showUnsavedDialog = false },
-            containerColor = Color.White,
             title = { Text("Unsaved changes") },
             text = { Text("Leave without saving your changes?") },
             confirmButton = {
@@ -325,7 +357,6 @@ fun NoteEditorScreenContent(
     pendingCardDeletion?.let { card ->
         AlertDialog(
             onDismissRequest = { pendingCardDeletion = null },
-            containerColor = Color.White,
             title = { Text("Delete flashcard?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -374,7 +405,9 @@ private fun NoteTextInput(
     modifier: Modifier = Modifier,
     singleLine: Boolean = false,
     minLines: Int = 1,
-    maxLines: Int = Int.MAX_VALUE
+    maxLines: Int = Int.MAX_VALUE,
+    isError: Boolean = false,
+    supportingText: String? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
@@ -388,10 +421,10 @@ private fun NoteTextInput(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (isFocused) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
+            color = when {
+                isError -> MaterialTheme.colorScheme.error
+                isFocused -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurface
             }
         )
         BasicTextField(
@@ -417,6 +450,13 @@ private fun NoteTextInput(
                 }
             }
         )
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
     }
 }
 

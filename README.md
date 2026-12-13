@@ -100,11 +100,18 @@ The **Progress** screen reads the review log and card table to show:
 The **Settings** screen stores preferences with DataStore Preferences:
 
 - **Theme** — light, dark, or follow the system,
-- **Daily goal** — a saved target from 5 to 100 cards (in steps of 5),
+- **Daily goal** — a target from 5 to 100 cards (in steps of 5), shown as a progress bar on the Progress screen,
 - **Sort by title** — the default note ordering,
+- **Daily reminder** — an optional notification at a chosen time, sent only when cards are due,
 - **Clear all data** — removes all subjects, notes, and cards after confirmation.
 
-Preferences persist across app restarts. Cue currently uses the daily goal as a saved preference; a review session still includes every card that is due.
+Preferences persist across app restarts. The daily goal is a progress target, not a cap: a review session still includes every card that is due.
+
+### Daily reminder
+
+The reminder is the app's Android platform integration. `AlarmManager` schedules an inexact daily alarm, and a `BroadcastReceiver` asks Room whether any cards are due before posting a notification with `NotificationCompat`. Tapping the notification opens Cue on the Review screen. On Android 13+ the app requests `POST_NOTIFICATIONS` when the reminder is switched on and explains the consequences if it is denied. A boot receiver restores the schedule after a reboot or an app update.
+
+The alarm is intentionally inexact (`setAndAllowWhileIdle`) so Cue does not need the `SCHEDULE_EXACT_ALARM` permission; Android may delay it slightly while the device is in Doze.
 
 ---
 
@@ -116,8 +123,8 @@ Preferences persist across app restarts. Cue currently uses the daily goal as a 
 | **Notes** | Search, filter by tag, open, add, and delete notes for a subject; review only that subject's cards. |
 | **Note editor** | Edit title, body, and tags; add, edit, and delete flashcards; get a warning for unsaved changes. |
 | **Review** | Flip through due cards, mark *Got it* / *Missed*, follow the progress bar, and see a session summary. |
-| **Progress** | View today's reviews, accuracy, streak, and how cards are distributed across review boxes. |
-| **Settings** | Change theme, daily goal, and note sort order, or clear all app data. |
+| **Progress** | View today's reviews, accuracy, streak, daily-goal progress, and how cards are distributed across review boxes. |
+| **Settings** | Change theme, daily goal, note sort order, and the daily reminder, or clear all app data. |
 
 Navigation is handled by Navigation Compose. The four main destinations live in a floating bottom bar; the Notes and Note Editor screens are detail screens reached by tapping a subject or note.
 
@@ -132,6 +139,7 @@ The app follows an MVVM-style structure using the recommended Android architectu
 - **ViewModel + StateFlow / Flow** for UI state and reactive data
 - **Room 3** (with KSP code generation) for local persistence
 - **DataStore Preferences** for settings
+- **AlarmManager + BroadcastReceiver + NotificationCompat** for the daily reminder and its Review deep-link
 - **Kotlin Coroutines** for database and asynchronous work
 - **JUnit** for local unit tests, plus instrumented tests for the database
 - **Gradle version catalog** (`gradle/libs.versions.toml`) for dependency versions
@@ -211,6 +219,16 @@ Useful command-line builds from the project root:
 
 The debug APK is produced at `app/build/outputs/apk/debug/`.
 
+### Release build
+
+The release build is signed with a local keystore whose credentials live in `keystore.properties`; both the keystore (`cue-release.jks`) and that properties file are excluded from version control. To build a signed release APK:
+
+```bash
+JAVA_HOME=$HOME/android-studio/jbr ./gradlew assembleRelease
+```
+
+The signed APK is produced at `app/build/outputs/apk/release/app-release.apk`.
+
 ### First steps in the app
 
 1. Tap **+** on the Subjects screen and add a subject.
@@ -224,7 +242,7 @@ The debug APK is produced at `app/build/outputs/apk/debug/`.
 
 ## Running the tests
 
-- **Local unit tests** (`app/src/test`) cover the review scheduler (box promotion, reset to box 1, due-date filtering, session ordering) and the progress calculations (streak and accuracy).
+- **Local unit tests** (`app/src/test`) cover the review scheduler (box promotion, reset to box 1, due-date filtering, session ordering), the progress calculations (streak and accuracy), and the reminder-time calculation.
   ```bash
   ./gradlew testDebugUnitTest
   ```

@@ -1,5 +1,6 @@
 package ph.edu.comteq.cue
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,8 +28,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import ph.edu.comteq.cue.data.local.AppDatabase
 import ph.edu.comteq.cue.data.datastore.SettingsDataStore
+import ph.edu.comteq.cue.data.reminder.ReminderScheduler
 import ph.edu.comteq.cue.data.repository.CardRepository
 import ph.edu.comteq.cue.data.repository.NoteRepository
 import ph.edu.comteq.cue.data.repository.ReviewRepository
@@ -80,26 +84,71 @@ import androidx.compose.material3.Text
 import androidx.navigation.compose.currentBackStackEntryAsState
 
 class MainActivity : ComponentActivity() {
+    private val openReviewRequested = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        openReviewRequested.value = intent.getBooleanExtra(
+            ReminderScheduler.EXTRA_OPEN_REVIEW,
+            false
+        )
         setContent {
-            Cue()
+            Cue(
+                openReviewRequested = openReviewRequested.value,
+                onOpenReviewHandled = { openReviewRequested.value = false }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra(ReminderScheduler.EXTRA_OPEN_REVIEW, false)) {
+            openReviewRequested.value = true
         }
     }
 }
 
 @Composable
-fun Cue() {
+fun Cue(
+    openReviewRequested: Boolean = false,
+    onOpenReviewHandled: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     val database = remember(context) { AppDatabase.getInstance(context) }
     val settingsDataStore = remember(context) { SettingsDataStore(context) }
+    val reminderScheduler = remember(context) { ReminderScheduler(context) }
     val savedTheme by settingsDataStore.theme.collectAsState(initial = "system")
+    val reminderEnabled by settingsDataStore.reminderEnabled.collectAsState(initial = false)
+    val reminderHour by settingsDataStore.reminderHour.collectAsState(
+        initial = SettingsDataStore.DEFAULT_REMINDER_HOUR
+    )
+    val reminderMinute by settingsDataStore.reminderMinute.collectAsState(
+        initial = SettingsDataStore.DEFAULT_REMINDER_MINUTE
+    )
     val useDarkTheme = when (savedTheme) {
         "dark" -> true
         "light" -> false
         else -> isSystemInDarkTheme()
+    }
+
+    LaunchedEffect(reminderEnabled, reminderHour, reminderMinute) {
+        if (reminderEnabled) {
+            reminderScheduler.schedule(reminderHour, reminderMinute)
+        } else {
+            reminderScheduler.cancel()
+        }
+    }
+
+    LaunchedEffect(openReviewRequested) {
+        if (openReviewRequested) {
+            navController.navigate("review") {
+                launchSingleTop = true
+            }
+            onOpenReviewHandled()
+        }
     }
 
     CueTheme(darkTheme = useDarkTheme) {
@@ -193,7 +242,8 @@ fun Cue() {
                     val viewModel: SettingsViewModel = viewModel {
                         SettingsViewModel(
                             settingsDataStore,
-                            SubjectRepository(database.subjectDao())
+                            SubjectRepository(database.subjectDao()),
+                            reminderScheduler
                         )
                     }
                     SettingsScreen(viewModel = viewModel)
@@ -279,7 +329,8 @@ fun Cue() {
                     val viewModel: ProgressViewModel = viewModel {
                         ProgressViewModel(
                             cardRepository = CardRepository(database.cardDao()),
-                            reviewRepository = ReviewRepository(database.reviewLogDao())
+                            reviewRepository = ReviewRepository(database.reviewLogDao()),
+                            settingsDataStore = settingsDataStore
                         )
                     }
                     ProgressScreen(viewModel = viewModel)

@@ -85,7 +85,6 @@ fun AddSubjectDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
         title = { Text("Add subject") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -221,7 +220,6 @@ private fun CustomSubjectColorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
         title = { Text("Custom color") },
         text = {
             Column(

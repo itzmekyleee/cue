@@ -35,6 +35,7 @@ import ph.edu.comteq.cue.ui.components.NavigationPageHeader
 import ph.edu.comteq.cue.ui.components.SearchField
 import ph.edu.comteq.cue.ui.subjects.ReviewButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun NotesListScreen(
@@ -58,6 +59,7 @@ fun NotesListScreen(
         onReviewClick = onReviewClick,
         onNoteClick = onNoteClick,
         onDeleteNote = { viewModel.deleteNote(it) },
+        onUndoNoteDelete = { viewModel.undoNoteDelete(it) },
         onSearchTextChange = { viewModel.onSearchTextChange(it) },
         onTagSelected = { viewModel.onTagSelected(it) },
         onAddNoteClick = onAddNoteClick
@@ -75,6 +77,7 @@ fun NotesListScreenContent(
     onBackClick: () -> Unit,
     onNoteClick: (Note) -> Unit,
     onDeleteNote: (Note) -> Unit = {},
+    onUndoNoteDelete: (Note) -> Unit = {},
     onReviewClick: () -> Unit = {},
     onSearchTextChange: (String) -> Unit = {},
     onTagSelected: (String) -> Unit = {},
@@ -84,6 +87,22 @@ fun NotesListScreenContent(
     var selectedTag by remember { mutableStateOf("") }
     var pendingDeletion by remember { mutableStateOf<Note?>(null) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun deleteWithUndo(note: Note) {
+        onDeleteNote(note)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "Deleted \"${note.title.ifBlank { "Untitled note" }}\"",
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onUndoNoteDelete(note)
+            }
+        }
+    }
 
     LaunchedEffect(showDeleteConfirmation) {
         if (!showDeleteConfirmation) {
@@ -94,6 +113,7 @@ fun NotesListScreenContent(
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddNoteClick) {
                 Icon(Icons.Default.Add, contentDescription = "Add note")
@@ -194,11 +214,11 @@ fun NotesListScreenContent(
                 ) {
                     Surface(
                         modifier = Modifier.background(
-                            color = Color(0xFFFFFFFF),
+                            color = MaterialTheme.colorScheme.surface,
                             shape = RoundedCornerShape(28.dp)
                         ),
                         shape = RoundedCornerShape(28.dp),
-                        color = Color(0xFFFFFFFF),
+                        color = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                         border = BorderStroke(
                             1.dp,
@@ -231,12 +251,12 @@ fun NotesListScreenContent(
                                 Text(
                                     text = "Delete note?",
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = Color(0xFF202124)
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(
                                     1.dp,
                                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
@@ -270,7 +290,7 @@ fun NotesListScreenContent(
                                         Text(
                                             text = note.title.ifBlank { "Untitled note" },
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = Color(0xFF202124),
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -280,7 +300,7 @@ fun NotesListScreenContent(
                                                     if (note.body.length > 72) "$it…" else it
                                                 },
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = Color(0xFF667085),
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -289,9 +309,9 @@ fun NotesListScreenContent(
                                 }
                             }
                             Text(
-                                text = "This note will be permanently deleted.",
+                                text = "This note will be deleted. You can undo this briefly after deleting.",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = Color(0xFF667085)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Row(
                                 modifier = Modifier
@@ -306,7 +326,7 @@ fun NotesListScreenContent(
                                 }
                                 Button(
                                     onClick = {
-                                        onDeleteNote(note)
+                                        deleteWithUndo(note)
                                         showDeleteConfirmation = false
                                     },
                                     colors = ButtonDefaults.buttonColors(

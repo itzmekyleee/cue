@@ -58,4 +58,7 @@ interface CardDao {
 
     @Query("SELECT COUNT(*) FROM cards WHERE next_review_date <= :now")
     fun countDue(now: Long): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM cards WHERE next_review_date <= :now")
+    suspend fun countDueNow(now: Long): Int
 }

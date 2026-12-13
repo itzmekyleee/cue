@@ -31,5 +31,7 @@ class CardRepository(private val dao: CardDao) {
 
     fun totalDueCount(now: Long = System.currentTimeMillis()): Flow<Int> = dao.countDue(now)
 
+    suspend fun countDueNow(now: Long = System.currentTimeMillis()): Int = dao.countDueNow(now)
+
     fun countInBox(box: Int): Flow<Int> = dao.countInBox(box)
 }

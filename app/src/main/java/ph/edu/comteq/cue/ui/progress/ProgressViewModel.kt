@@ -12,18 +12,21 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import ph.edu.comteq.cue.data.repository.CardRepository
 import ph.edu.comteq.cue.data.repository.ReviewRepository
+import ph.edu.comteq.cue.data.datastore.SettingsDataStore
 import java.util.Calendar
 
 data class ProgressUiState(
     val reviewedToday: Int = 0,
     val accuracyPercent: Int = 0,
     val streakDays: Int = 0,
+    val dailyGoal: Int = 20,
     val boxCounts: Map<Int, Int> = emptyMap()
 )
 
 class ProgressViewModel(
     private val cardRepository: CardRepository,
-    private val reviewRepository: ReviewRepository
+    private val reviewRepository: ReviewRepository,
+    settingsDataStore: SettingsDataStore
 ) : ViewModel() {
 
     private fun startOfToday(): Long {
@@ -56,13 +59,16 @@ class ProgressViewModel(
         mapOf(1 to box1, 2 to box2, 3 to box3)
     }
 
+    private val dailyGoal = settingsDataStore.dailyGoal
+
     private val uiStateFlow = combine(
-        reviewedToday, accuracyPercent, streakDays, boxCounts
-    ) { today, accuracy, streak, boxes ->
+        reviewedToday, accuracyPercent, streakDays, boxCounts, dailyGoal
+    ) { today, accuracy, streak, boxes, goal ->
         ProgressUiState(
             reviewedToday = today,
             accuracyPercent = accuracy,
             streakDays = streak,
+            dailyGoal = goal,
             boxCounts = boxes
         )
     }

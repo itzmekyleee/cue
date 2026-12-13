@@ -1,5 +1,10 @@
 package ph.edu.comteq.cue.ui.settings
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -19,7 +24,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,10 +35,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import ph.edu.comteq.cue.ui.components.LoadingState
 import ph.edu.comteq.cue.ui.components.LargePageHeader
+import kotlinx.coroutines.launch
 
 /** Talks to the ViewModel. Used by the real app. */
 @Composable
@@ -39,16 +49,64 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
     val theme by viewModel.theme.collectAsState()
     val dailyGoal by viewModel.dailyGoal.collectAsState()
     val sortByTitle by viewModel.sortByTitle.collectAsState()
+    val reminderEnabled by viewModel.reminderEnabled.collectAsState()
+    val reminderHour by viewModel.reminderHour.collectAsState()
+    val reminderMinute by viewModel.reminderMinute.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+
+    val context = LocalContext.current
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setReminderEnabled(true)
+            statusMessage = "Daily reminder turned on"
+        } else {
+            statusMessage = "Notification permission is needed for reminders"
+        }
+    }
+
+    fun changeReminderEnabled(enabled: Boolean) {
+        if (!enabled) {
+            viewModel.setReminderEnabled(false)
+            statusMessage = "Daily reminder turned off"
+            return
+        }
+
+        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+
+        if (needsPermission) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            viewModel.setReminderEnabled(true)
+            statusMessage = "Daily reminder turned on"
+        }
+    }
 
     SettingsScreenContent(
         theme = theme,
         dailyGoal = dailyGoal,
         sortByTitle = sortByTitle,
+        reminderEnabled = reminderEnabled,
+        reminderHour = reminderHour,
+        reminderMinute = reminderMinute,
+        statusMessage = statusMessage,
         isLoading = isLoading,
         onThemeChange = { viewModel.setTheme(it) },
         onDailyGoalChange = { viewModel.setDailyGoal(it) },
         onSortByTitleChange = { viewModel.setSortByTitle(it) },
+        onReminderEnabledChange = { changeReminderEnabled(it) },
+        onReminderTimeChange = { hour, minute ->
+            viewModel.setReminderTime(hour, minute)
+            statusMessage = "Reminder time set to ${formatReminderTime(hour, minute)}"
+        },
+        onStatusMessageShown = { statusMessage = null },
         onClearAllData = { viewModel.clearAllData() }
     )
 }
@@ -59,17 +117,36 @@ fun SettingsScreenContent(
     theme: String,
     dailyGoal: Int,
     sortByTitle: Boolean,
+    reminderEnabled: Boolean = false,
+    reminderHour: Int = 20,
+    reminderMinute: Int = 0,
+    statusMessage: String? = null,
     isLoading: Boolean = false,
     onThemeChange: (String) -> Unit = {},
     onDailyGoalChange: (Int) -> Unit = {},
     onSortByTitleChange: (Boolean) -> Unit = {},
+    onReminderEnabledChange: (Boolean) -> Unit = {},
+    onReminderTimeChange: (hour: Int, minute: Int) -> Unit = { _, _ -> },
+    onStatusMessageShown: () -> Unit = {},
     onClearAllData: () -> Unit = {}
 ) {
     var showThemeDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0)) { padding ->
+    LaunchedEffect(statusMessage) {
+        if (statusMessage != null) {
+            snackbarHostState.showSnackbar(statusMessage)
+            onStatusMessageShown()
+        }
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        snackbarHost = { SnackbarHost(snackbarHostState) }
+    ) { padding ->
         if (isLoading) {
             LoadingState(modifier = Modifier.padding(padding))
         } else {
@@ -108,12 +185,34 @@ fun SettingsScreenContent(
                         value = "$dailyGoal cards",
                         onClick = { showGoalDialog = true }
                     )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                    SettingsSwitchRow(
+                        icon = Icons.Default.NotificationsActive,
+                        title = "Daily study reminder",
+                        description = "Get a notification when cards are due",
+                        checked = reminderEnabled,
+                        onCheckedChange = onReminderEnabledChange
+                    )
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                    SettingsActionRow(
+                        icon = Icons.Default.Schedule,
+                        title = "Reminder time",
+                        description = "Choose when to receive your daily nudge",
+                        value = formatReminderTime(reminderHour, reminderMinute),
+                        onClick = { showReminderTimeDialog = true }
+                    )
                 }
 
                 SettingsGroupLabel("Notes")
                 SettingsGroup {
                     SettingsSwitchRow(
                         icon = Icons.Default.SortByAlpha,
+                        title = "Sort by title",
+                        description = "Show notes in alphabetical order",
                         checked = sortByTitle,
                         onCheckedChange = onSortByTitleChange
                     )
@@ -155,10 +254,21 @@ fun SettingsScreenContent(
         )
     }
 
+    if (showReminderTimeDialog) {
+        ReminderTimeDialog(
+            currentHour = reminderHour,
+            currentMinute = reminderMinute,
+            onDismiss = { showReminderTimeDialog = false },
+            onConfirm = { hour, minute ->
+                onReminderTimeChange(hour, minute)
+                showReminderTimeDialog = false
+            }
+        )
+    }
+
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            containerColor = Color.White,
             title = { Text("Clear all data") },
             text = { Text("This deletes every subject, note, and card. This can't be undone.") },
             confirmButton = {
@@ -201,7 +311,9 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         )
     ) {
-        content()
+        Column {
+            content()
+        }
     }
 }
 
@@ -248,6 +360,8 @@ private fun SettingsActionRow(
 @Composable
 private fun SettingsSwitchRow(
     icon: ImageVector,
+    title: String,
+    description: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
@@ -262,12 +376,12 @@ private fun SettingsSwitchRow(
         SettingsIcon(icon = icon)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
-                text = "Sort by title",
+                text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Show notes in alphabetical order",
+                text = description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

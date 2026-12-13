@@ -9,11 +9,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import ph.edu.comteq.cue.data.datastore.SettingsDataStore
 import ph.edu.comteq.cue.data.local.entity.Note
 import ph.edu.comteq.cue.data.repository.CardRepository
 import ph.edu.comteq.cue.data.repository.NoteRepository
+import kotlin.time.Duration.Companion.seconds
 
 class NotesListViewModel(
     private val subjectId: Long,
@@ -24,6 +26,7 @@ class NotesListViewModel(
     private val searchText = MutableStateFlow("")
     private val selectedTag = MutableStateFlow("")
     private val sortByTitle = MutableStateFlow(false)
+    private val pendingDeleteIds = MutableStateFlow<Set<Long>>(emptySet())
 
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -44,7 +47,9 @@ class NotesListViewModel(
         .flatMapLatest { (query, tag, byTitle) ->
             repository.getNotes(subjectId, query, tag, byTitle)
         }
-
+        .combine(pendingDeleteIds) { notes, hiddenIds ->
+            notes.filterNot { it.id in hiddenIds }
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.Eagerly,
@@ -86,8 +91,17 @@ class NotesListViewModel(
     }
 
     fun deleteNote(note: Note) {
+        pendingDeleteIds.value += note.id
         viewModelScope.launch {
-            repository.delete(note)
+            delay(5.seconds)
+            if (note.id in pendingDeleteIds.value) {
+                repository.delete(note)
+                pendingDeleteIds.value -= note.id
+            }
         }
+    }
+
+    fun undoNoteDelete(note: Note) {
+        pendingDeleteIds.value -= note.id
     }
 }

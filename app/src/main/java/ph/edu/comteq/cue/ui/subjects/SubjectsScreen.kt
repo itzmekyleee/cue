@@ -53,10 +53,13 @@ fun SubjectsScreen(
     val subjects by viewModel.subjects.collectAsState()
     val totalDueCount by viewModel.totalDueCount.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
+    val message by viewModel.message.collectAsState()
     SubjectsScreenContent(
         subjects = subjects,
         dueCount = totalDueCount,
         isLoading = isLoading,
+        statusMessage = message,
+        onStatusMessageShown = { viewModel.consumeMessage() },
         onReviewClick = onReviewClick,
         onSubjectClick = onSubjectClick,
         onAddSubject = { name, colorKey -> viewModel.addSubject(name, colorKey) },
@@ -75,6 +78,8 @@ fun SubjectsScreenContent(
     subjects: List<Subject>,
     dueCount: Int = 0,
     isLoading: Boolean = false,
+    statusMessage: String? = null,
+    onStatusMessageShown: () -> Unit = {},
     onReviewClick: () -> Unit = {},
     onSubjectClick: (Subject) -> Unit,
     onAddSubject: (name: String, colorKey: String) -> Unit,
@@ -89,6 +94,13 @@ fun SubjectsScreenContent(
 
     val snackbarHostState = remember { SnackbarHostState() }
     var coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(statusMessage) {
+        if (statusMessage != null) {
+            snackbarHostState.showSnackbar(statusMessage)
+            onStatusMessageShown()
+        }
+    }
 
     val filteredSubjects = remember(subjects, searchText) {
         if (searchText.isBlank()) {
@@ -189,11 +201,11 @@ fun SubjectsScreenContent(
         Dialog(onDismissRequest = { pendingDeletion = null }) {
             Surface(
                 modifier = Modifier.background(
-                    color = Color(0xFFFFFFFF),
+                    color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(28.dp)
                 ),
                 shape = RoundedCornerShape(28.dp),
-                color = Color(0xFFFFFFFF),
+                color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
                 border = BorderStroke(
                     1.dp,
@@ -226,12 +238,12 @@ fun SubjectsScreenContent(
                         Text(
                             text = "Delete subject?",
                             style = MaterialTheme.typography.headlineSmall,
-                            color = Color(0xFF202124)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(
                             1.dp,
                             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
@@ -265,7 +277,7 @@ fun SubjectsScreenContent(
                             Text(
                                 text = subject.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = Color(0xFF202124),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -274,7 +286,7 @@ fun SubjectsScreenContent(
                     Text(
                         text = "Its notes and flashcards will also be removed. You can undo this briefly after deleting.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFF667085)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(
                         modifier = Modifier

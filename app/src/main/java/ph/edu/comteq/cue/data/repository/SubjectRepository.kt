@@ -12,6 +12,9 @@ class SubjectRepository(private val dao: SubjectDao) {
     suspend fun rename(subject: Subject, newName: String, colorKey: String) =
         dao.update(subject.copy(name = newName.trim(), colorKey = colorKey))
 
+    suspend fun nameExists(name: String, excludeId: Long = -1L): Boolean =
+        dao.countByName(name.trim(), excludeId) > 0
+
     suspend fun delete(subject: Subject) = dao.delete(subject)
 
     suspend fun getSubject(id: Long): Subject? = dao.getById(id)

@@ -20,3 +20,5 @@ local.properties
 .idea/inspectionProfiles/
 .idea/markdown.xml
 .idea/migrations.xml
+/keystore.properties
+/*.jks
